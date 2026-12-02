@@ -2,6 +2,7 @@ import turtle
 import random
 import time
 
+# Game limits and the shared y-coordinate for the player's base.
 ENEMY_COUNT = 1
 BASE_X, BASE_Y = 0, -270
 BUILDING_INFOS = {
@@ -33,8 +34,11 @@ class Missile:
         self.state = "launched"
         self.target = x2, y2
         self.radius = 0
+        # Prevent one explosion from damaging the same building repeatedly.
+        self.impacted_buildings = set()
 
     def step(self):
+        # Missiles fly to a target, then expand briefly as an explosion.
         if self.state == "launched":
             self.pen.forward(4)
             if self.pen.distance(x=self.target[0], y=self.target[1]) < 20:
@@ -77,7 +81,6 @@ class Building:
         pen.penup()
         pen.setpos(x=self.x, y=self.y)
         pic_path = "images/" + self.get_pic_name()
-        print(pic_path)
         window.register_shape(pic_path)
         pen.shape(pic_path)
         pen.showturtle()
@@ -92,6 +95,7 @@ class Building:
         self.title_health = self.health
 
     def get_pic_name(self):
+        # Use a more damaged sprite as the building health decreases.
         if self.health < self.INITIAL_HEALTH * 0.2:
             return self.name + "3.gif"
         if self.health < self.INITIAL_HEALTH * 0.5:
@@ -145,6 +149,7 @@ def check_enemy_count():
 
 
 def check_interceptions():
+    # The player's explosion destroys nearby enemy missiles.
     for our_missile in our_missiles:
         if our_missile.state != "explode":
             continue
@@ -154,19 +159,21 @@ def check_interceptions():
 
 
 def game_over():
-    for building in buildings:
-        if building.health <= 0:
-            return building.health < 0
+    return any(building.health <= 0 for building in buildings)
 
 
 def check_impact():
+    # Apply damage once per explosion and building.
     for enemy_missile in enemy_missiles:
         if enemy_missile.state != "explode":
             continue
         for building in buildings:
-            if enemy_missile.distance(building.x, building.y) < enemy_missile.radius * 10:
+            if (
+                building.name not in enemy_missile.impacted_buildings
+                and enemy_missile.distance(building.x, building.y) < enemy_missile.radius * 10
+            ):
                 building.health -= 100
-            print(str(building.name), ' - ', str(building.health))
+                enemy_missile.impacted_buildings.add(building.name)
 
 
 def draw_buildings():
@@ -183,6 +190,7 @@ window.screensize(1300, 648)
 def game():
     global our_missiles, enemy_missiles, buildings
 
+    # Reset the screen and all game objects for a new round.
     window.clear()
     window.bgpic("images/background2.png")
     window.tracer(n=4)
@@ -218,5 +226,5 @@ def game():
 while True:
     game()
     answer = window.textinput(title="Hi!", prompt="Do you want to try yet? Y/N")
-    if answer.lower() not in ("yes", "y", "da", "да", "так", "д", "т"):
+    if not answer or answer.lower() not in ("yes", "y", "da", "да", "так", "д", "т"):
         break
